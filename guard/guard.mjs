@@ -265,3 +265,41 @@ function isBumpPatch(patch, releaseVersion, otherwiseAllowed) {
   }
   return flush() && pairs > 0;
 }
+
+const NOT_SHIPPED = ['.speakeasy/gen.lock', '.speakeasy/workflow.lock', 'RELEASES.md', '.github/**'];
+const MAX_COMPARE_FILES = 300;
+
+export function onlyVersionChanged(files, was, is) {
+  if (!files?.length || files.length >= MAX_COMPARE_FILES || !was || !is || was === is) return false;
+  return files.every((f) => notShipped(f) || (f.status === 'modified' && f.patch != null && isRenumbered(f.patch, was, is)));
+}
+
+function notShipped(f) {
+  return matchesAny(f.filename, NOT_SHIPPED) && (f.previous_filename == null || matchesAny(f.previous_filename, NOT_SHIPPED));
+}
+
+function isRenumbered(patch, was, is) {
+  const old = new RegExp(`(?<![\\d.])${was.replace(/[.+-]/g, '\\$&')}(?!\\d|\\.\\d)`, 'g');
+  const removed = [];
+  const added = [];
+  let pairs = 0;
+  const flush = () => {
+    if (removed.length !== added.length) return false;
+    if (removed.some((line, i) => line === added[i] || line.replace(old, is) !== added[i])) return false;
+    pairs += removed.length;
+    removed.length = 0;
+    added.length = 0;
+    return true;
+  };
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('-')) {
+      if (added.length && !flush()) return false;
+      removed.push(line.slice(1));
+    } else if (line.startsWith('+')) {
+      added.push(line.slice(1));
+    } else if (!line.startsWith('\\') && !flush()) {
+      return false;
+    }
+  }
+  return flush() && pairs > 0;
+}
