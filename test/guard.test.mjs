@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { evaluate, evaluateRelease, isVersionBumpTo, checkManifest, isDependencyBump, isDowngrade } from '../guard/guard.mjs';
+import { evaluate, evaluateRelease, isVersionBumpTo, checkManifest, isDependencyBump, isDowngrade, onlyVersionChanged } from '../guard/guard.mjs';
 import { matchesAny } from '../guard/glob.mjs';
 import { loadConfig } from '../guard/config.mjs';
 
@@ -391,4 +391,42 @@ test('a version with text that is not a version goes to a human', () => {
   }
   assert.equal(isDependencyBump('\tgithub.com/a/b v1.2.3', '\tgithub.com/a/b v1.2.4+incompatible', 'gomod'), true);
   assert.equal(isDependencyBump('toolchain go1.22.0', 'toolchain go1.23.0', 'gomod'), true);
+});
+
+const bump = (filename, line) => ({ filename, status: 'modified', patch: `@@ -1,3 +1,3 @@\n context\n-${line('2.4.37')}\n+${line('2.4.38')}\n context` });
+const VERSION_ONLY = [
+  { filename: '.speakeasy/gen.lock', status: 'modified', patch: '-  configChecksum: aaa\n+  configChecksum: bbb\n-  releaseVersion: 2.4.37\n+  releaseVersion: 2.4.38' },
+  { filename: '.speakeasy/workflow.lock', status: 'modified', patch: '-  speakeasyVersion: 1.800.0\n+  speakeasyVersion: 1.801.0' },
+  { filename: 'RELEASES.md', status: 'modified', patch: '+## 2026-12-04\n+Generated 2.4.38' },
+  { filename: '.github/workflows/ci.yaml', status: 'modified', patch: '-  timeout-minutes: 5\n+  timeout-minutes: 10' },
+  bump('.speakeasy/gen.yaml', (v) => `  version: ${v}`),
+  bump('package.json', (v) => `  "version": "${v}",`),
+  bump('README.md', (v) => `npm add @gr4vy/sdk@${v} # pinned to v${v}`),
+  bump('src/lib/config.ts', (v) => `  userAgent: "speakeasy-sdk/typescript ${v} 2.969.4 1.0.0 @gr4vy/sdk",`),
+];
+
+test('onlyVersionChanged: version numbers and files that never ship', () => {
+  assert.equal(onlyVersionChanged(VERSION_ONLY, '2.4.37', '2.4.38'), true);
+});
+
+test('onlyVersionChanged: anything that changes the package is a real change', () => {
+  const changes = {
+    code: { filename: 'src/models/transaction.ts', status: 'modified', patch: '+  amount?: number;' },
+    dependency: bump('package.json', () => '    "zod": "^4.1.0",'),
+    'generator version': bump('src/lib/config.ts', (v) => `  userAgent: "speakeasy-sdk/typescript ${v} 2.969.${v === '2.4.37' ? 4 : 5}",`),
+    'version and more on one line': bump('README.md', (v) => `npm add @gr4vy/sdk@${v}${v === '2.4.38' ? ' --save' : ''}`),
+    'a longer version that starts the same': bump('README.md', (v) => `see ${v}0`),
+    'new file': { filename: 'docs/models/new.md', status: 'added', patch: '+# New' },
+    'diff too large to read': { filename: 'src/funcs/big.ts', status: 'modified' },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    assert.equal(onlyVersionChanged([...VERSION_ONLY, change], '2.4.37', '2.4.38'), false, name);
+  }
+});
+
+test('onlyVersionChanged: no version bump, no files or a cut-short compare is not version-only', () => {
+  assert.equal(onlyVersionChanged(VERSION_ONLY, '2.4.38', '2.4.38'), false);
+  assert.equal(onlyVersionChanged(VERSION_ONLY, '2.4.37', null), false);
+  assert.equal(onlyVersionChanged([], '2.4.37', '2.4.38'), false);
+  assert.equal(onlyVersionChanged(Array.from({ length: 300 }, () => VERSION_ONLY[0]), '2.4.37', '2.4.38'), false);
 });

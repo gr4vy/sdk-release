@@ -1,10 +1,11 @@
 import { appendFileSync } from 'node:fs';
 import { client } from './github.mjs';
-import { evaluate, evaluateRelease, releaseVersionIn } from './guard.mjs';
+import { evaluate, evaluateRelease, onlyVersionChanged, releaseVersionIn } from './guard.mjs';
 import { loadConfig } from './config.mjs';
 
 const MARKER = '<!-- release-bot -->';
 const LABEL = 'needs-human';
+const HELD = 'version-only';
 
 const repo = process.env.GITHUB_REPOSITORY;
 const config = loadConfig(process.env.SDK_CONFIG);
@@ -30,8 +31,14 @@ const [commits, files] = await Promise.all([
   gh.paginate(`/repos/${repo}/pulls/${pr.number}/files`),
 ]);
 const { ok, reasons } = releasePr ? await checkReleasePr() : await checkGeneratedPr();
+const since = ok && !releasePr ? await versionOnlySince() : null;
 
-if (ok) {
+if (since) {
+  console.log(`#${pr.number} changes nothing but version numbers since ${since}; holding it open until a regeneration brings a real change.`);
+  await gh.post(`/repos/${repo}/issues/${pr.number}/labels`, { labels: [HELD] });
+  await upsertComment(pr.number, `The release bot is holding this PR: nothing but version numbers changed since ${since}, so merging it would only release a new version number. Speakeasy updates this PR on its next run, and the bot merges it once it carries a real change.`);
+  output({ verdict: 'held', pr: pr.number });
+} else if (ok) {
   console.log(`#${pr.number} passes every rule; approving and merging ${pr.head.sha}.`);
   await gh.post(`/repos/${repo}/pulls/${pr.number}/reviews`, {
     commit_id: pr.head.sha,
@@ -44,12 +51,13 @@ if (ok) {
     commit_title: `${pr.title} (#${pr.number})`,
   });
   await gh.delete(`/repos/${repo}/git/refs/heads/${encodeURIComponent(pr.head.ref)}`).catch(() => {});
+  if (pr.labels.some((l) => l.name === HELD)) await gh.delete(`/repos/${repo}/issues/${pr.number}/labels/${HELD}`).catch(() => {});
   output({ verdict: 'merged', pr: pr.number });
 } else {
   console.log(`#${pr.number} needs a human:\n- ${reasons.join('\n- ')}`);
   const alreadyFlagged = pr.labels.some((l) => l.name === LABEL);
   await gh.post(`/repos/${repo}/issues/${pr.number}/labels`, { labels: [LABEL] });
-  await upsertComment(pr.number, reasons);
+  await upsertComment(pr.number, `The release bot will not merge this PR. A developer needs to review it:\n\n${reasons.map((r) => `- ${r}`).join('\n')}`);
   output({ verdict: 'human', pr: pr.number, notify: String(!alreadyFlagged) });
 }
 
@@ -71,6 +79,20 @@ async function checkReleasePr() {
   const changed = files.find((f) => f.filename === path && f.status === 'modified');
   const manifest = changed && { before: await readText(path, await mergeBase()), after: await readText(path, pr.head.sha) };
   return evaluateRelease({ pr, run, commits, files, config, manifest });
+}
+
+async function versionOnlySince() {
+  let latest;
+  try {
+    latest = await gh.get(`/repos/${repo}/releases/latest`);
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+  const compare = await gh.get(`/repos/${repo}/compare/${latest.tag_name}...${pr.head.sha}`);
+  if (compare.status !== 'ahead') return null;
+  const version = releaseVersionIn(await readText('.speakeasy/gen.lock', pr.head.sha));
+  return onlyVersionChanged(compare.files, latest.tag_name.replace(/^v/, ''), version) ? latest.tag_name : null;
 }
 
 async function readReleaseVersion(files) {
@@ -113,8 +135,8 @@ async function readGenignore(ref) {
   }
 }
 
-async function upsertComment(number, reasons) {
-  const body = `${MARKER}\nThe release bot will not merge this PR. A developer needs to review it:\n\n${reasons.map((r) => `- ${r}`).join('\n')}`;
+async function upsertComment(number, text) {
+  const body = `${MARKER}\n${text}`;
   const comments = await gh.paginate(`/repos/${repo}/issues/${number}/comments`);
   const mine = comments.find((c) => c.body.startsWith(MARKER) && c.user.type === 'Bot');
   if (mine) await gh.patch(`/repos/${repo}/issues/comments/${mine.id}`, { body });
