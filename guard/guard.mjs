@@ -271,7 +271,11 @@ const MAX_COMPARE_FILES = 300;
 
 export function onlyVersionChanged(files, was, is) {
   if (!files?.length || files.length >= MAX_COMPARE_FILES || !was || !is || was === is) return false;
-  return files.every((f) => matchesAny(f.filename, NOT_SHIPPED) || (f.status === 'modified' && f.patch != null && isRenumbered(f.patch, was, is)));
+  return files.every((f) => notShipped(f) || (f.status === 'modified' && f.patch != null && isRenumbered(f.patch, was, is)));
+}
+
+function notShipped(f) {
+  return matchesAny(f.filename, NOT_SHIPPED) && (f.previous_filename == null || matchesAny(f.previous_filename, NOT_SHIPPED));
 }
 
 function isRenumbered(patch, was, is) {

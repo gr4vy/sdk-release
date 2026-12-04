@@ -417,6 +417,7 @@ test('onlyVersionChanged: anything that changes the package is a real change', (
     'version and more on one line': bump('README.md', (v) => `npm add @gr4vy/sdk@${v}${v === '2.4.38' ? ' --save' : ''}`),
     'a longer version that starts the same': bump('README.md', (v) => `see ${v}0`),
     'new file': { filename: 'docs/models/new.md', status: 'added', patch: '+# New' },
+    'file renamed into a path that never ships': { filename: '.github/transaction.ts', previous_filename: 'src/models/transaction.ts', status: 'renamed' },
     'diff too large to read': { filename: 'src/funcs/big.ts', status: 'modified' },
   };
   for (const [name, change] of Object.entries(changes)) {
