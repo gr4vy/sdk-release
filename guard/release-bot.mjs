@@ -91,7 +91,11 @@ async function versionOnlySince() {
   }
   const compare = await gh.get(`/repos/${repo}/compare/${latest.tag_name}...${pr.head.sha}`);
   if (compare.status !== 'ahead') return null;
-  const version = releaseVersionIn(await readText('.speakeasy/gen.lock', pr.head.sha));
+  const lock = await readText('.speakeasy/gen.lock', pr.head.sha).catch((err) => {
+    if (err.status === 404) return '';
+    throw err;
+  });
+  const version = releaseVersionIn(lock);
   return onlyVersionChanged(compare.files, latest.tag_name.replace(/^v/, ''), version) ? latest.tag_name : null;
 }
 
