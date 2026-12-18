@@ -14,3 +14,34 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test 'test/*.test.mjs'
+
+  # Runs the release-notes action the way the SDK publish workflows call it.
+  release-notes-action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
+        with:
+          persist-credentials: false
+      - run: |
+          cp test/fixtures/release-notes/go-v1.15.0.md "$RUNNER_TEMP/notes.md"
+          cp test/fixtures/release-notes/typescript-no-changes.md "$RUNNER_TEMP/empty.md"
+      - uses: ./release-notes
+        with:
+          file: ${{ runner.temp }}/notes.md
+      - uses: ./release-notes
+        with:
+          file: ${{ runner.temp }}/empty.md
+      - run: cp "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/once.md"
+      - uses: ./release-notes
+        with:
+          file: ${{ runner.temp }}/notes.md
+      - name: Check the summary
+        run: |
+          cd "$RUNNER_TEMP"
+          grep -q '^<!-- sdk-release:summary v1 -->$' notes.md
+          grep -q '^## Summary$' notes.md
+          grep -q '^## Breaking changes:$' notes.md
+          cmp notes.md once.md
+          cmp empty.md "$GITHUB_WORKSPACE/test/fixtures/release-notes/typescript-no-changes.md"
+          cat notes.md
