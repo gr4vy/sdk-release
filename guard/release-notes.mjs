@@ -102,17 +102,35 @@ export function summarise(changes) {
     });
 }
 
-// Returns the new body, or null when the body has nothing to summarise or
-// already has a summary.
-export function rewrite(body) {
-  if (!body || body.includes(MARKER)) return null;
+// The `## <Lang> SDK Changes:` section of a release or PR body, its line
+// range and its changes. Null when the body has none.
+function sectionOf(body) {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   const start = lines.findIndex((l) => SECTION.test(l));
   if (start === -1) return null;
   let end = lines.findIndex((l, i) => i > start && /^## /.test(l));
   if (end === -1) end = lines.length;
+  return { lines, start, end, changes: parseChanges(lines.slice(start + 1, end)) };
+}
+
+// The semver part the changes in a Speakeasy body call for: minor when a
+// method, field or value is added or removed, or anything breaks; patch when
+// things are only updated. Null when the body lists no changes.
+export function bumpFor(body) {
+  const changes = (body && sectionOf(body)?.changes) || [];
+  if (!changes.length) return null;
+  return changes.some((c) => describe(c).group < 5) ? 'minor' : 'patch';
+}
+
+// Returns the new body, or null when the body has nothing to summarise or
+// already has a summary.
+export function rewrite(body) {
+  if (!body || body.includes(MARKER)) return null;
+  const found = sectionOf(body);
+  if (!found) return null;
+  const { lines, start, end, changes } = found;
   const section = lines.slice(start, end);
-  const summary = summarise(parseChanges(section.slice(1)));
+  const summary = summarise(changes);
   if (!summary.length) return null;
   const trim = (ls) => ls.join('\n').trim();
   return [
