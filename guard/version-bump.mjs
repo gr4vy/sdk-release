@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { client } from './github.mjs';
 import { loadConfig } from './config.mjs';
-import { bumpFor } from './release-notes.mjs';
+import { decideBump } from './release-notes.mjs';
 
 // Speakeasy bumps the patch version for every API change, because it doesn't
 // read what changed. Its PR lists the changes, so pick the bump from them and
@@ -25,24 +25,20 @@ if (!pr) {
   process.exit(0);
 }
 
-const wanted = bumpFor(pr.body);
-const current = pr.body.match(/^Version Bump Type: \[(\w+)\]/m)?.[1];
-if (!wanted || !BUMPS.includes(current)) {
-  console.log(`#${pr.number}: ${wanted ? `Speakeasy's bump is ${current ?? 'missing'}` : 'no SDK changes listed'}; leaving the version alone.`);
+const decision = decideBump(pr.body);
+if (!decision?.change) {
+  console.log(`#${pr.number}: ${decision ? `already a ${decision.current} bump` : "no SDK changes listed, or Speakeasy's bump is unreadable"}; leaving the version alone.`);
   output({ regenerate: false });
   process.exit(0);
 }
 
-const bump = BUMPS[Math.max(BUMPS.indexOf(wanted), BUMPS.indexOf(current))];
-if (bump === current) {
-  console.log(`#${pr.number} is already a ${current} bump.`);
-  output({ regenerate: false });
-  process.exit(0);
-}
-
+const { current, bump } = decision;
 console.log(`#${pr.number}: the changes call for a ${bump} bump, not ${current}; labelling it and regenerating.`);
 for (const label of pr.labels.map((l) => l.name).filter((name) => BUMPS.includes(name))) {
-  await gh.delete(`/repos/${repo}/issues/${pr.number}/labels/${encodeURIComponent(label)}`).catch(() => {});
+  // A 404 means the label went already; anything else must fail the job.
+  await gh.delete(`/repos/${repo}/issues/${pr.number}/labels/${encodeURIComponent(label)}`).catch((err) => {
+    if (err.status !== 404) throw err;
+  });
 }
 await gh.post(`/repos/${repo}/issues/${pr.number}/labels`, { labels: [bump] });
 output({ regenerate: true, bump, pr: pr.number });

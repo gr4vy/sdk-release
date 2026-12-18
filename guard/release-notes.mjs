@@ -122,6 +122,20 @@ export function bumpFor(body) {
   return changes.some((c) => describe(c).group < 5) ? 'minor' : 'patch';
 }
 
+const BUMPS = ['patch', 'minor', 'major'];
+
+// What to do with an open Speakeasy PR: the bump its label should ask for,
+// never lower than the one Speakeasy chose, and whether that differs from the
+// bump the PR has now. Null when Speakeasy's bump is unreadable or the PR lists
+// no changes, so the version is left alone.
+export function decideBump(body) {
+  const current = (body ?? '').match(/^Version Bump Type: \[(\w+)\]/m)?.[1];
+  const wanted = bumpFor(body ?? '');
+  if (!wanted || !BUMPS.includes(current)) return null;
+  const bump = BUMPS[Math.max(BUMPS.indexOf(wanted), BUMPS.indexOf(current))];
+  return { current, bump, change: bump !== current };
+}
+
 // Returns the new body, or null when the body has nothing to summarise or
 // already has a summary.
 export function rewrite(body) {
