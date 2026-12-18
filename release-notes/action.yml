@@ -1,0 +1,14 @@
+name: SDK release notes
+description: Puts a short summary above Speakeasy's release notes in a file, before the release is created.
+inputs:
+  file:
+    description: The release notes file to rewrite in place.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NOTES_FILE: ${{ inputs.file }}
+        SCRIPT: ${{ github.action_path }}/../guard/release-notes-file.mjs
+      run: node "$SCRIPT"
