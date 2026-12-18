@@ -51,3 +51,8 @@ test('adding or removing a whole request or response is a minor bump', () => {
   assert.equal(bumpFor('## Python SDK Changes:\n* `gr4vy.payouts.create()`:  `request_body` **Added**\n'), 'minor');
   assert.equal(bumpFor('## Python SDK Changes:\n* `gr4vy.payouts.get()`:  `response` **Removed**\n'), 'minor');
 });
+
+test("once Speakeasy takes the label, its bolded manual line ends the wait", () => {
+  const after = fixture('python-added').replace(/^Version Bump Type: .*$/m, '**Version Bump Type: [minor] - 👤 (manual)**');
+  assert.equal(decideBump(after), null);
+});
