@@ -119,7 +119,7 @@ function sectionOf(body) {
 export function bumpFor(body) {
   const changes = (body && sectionOf(body)?.changes) || [];
   if (!changes.length) return null;
-  return changes.some((c) => describe(c).group < 5) ? 'minor' : 'patch';
+  return changes.some((c) => c.kind === 'Added' || c.kind === 'Removed' || c.breaking) ? 'minor' : 'patch';
 }
 
 const BUMPS = ['patch', 'minor', 'major'];

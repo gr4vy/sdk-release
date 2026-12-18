@@ -46,3 +46,8 @@ test('a PR with no description, no changes or no readable bump is left alone', (
   assert.equal(decideBump(fixture('python-no-changes')), null);
   assert.equal(decideBump(fixture('python-added').replace(/^Version Bump Type:.*$/m, '')), null);
 });
+
+test('adding or removing a whole request or response is a minor bump', () => {
+  assert.equal(bumpFor('## Python SDK Changes:\n* `gr4vy.payouts.create()`:  `request_body` **Added**\n'), 'minor');
+  assert.equal(bumpFor('## Python SDK Changes:\n* `gr4vy.payouts.get()`:  `response` **Removed**\n'), 'minor');
+});
