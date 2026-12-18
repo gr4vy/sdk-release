@@ -1,5 +1,5 @@
 name: SDK release bot
-description: Approves and merges a green Speakeasy PR that passes the path guards, holds it open (version-only) when only version numbers changed since the last release, or labels it needs-human.
+description: Approves and merges a green Speakeasy PR that passes the path guards, holds it open (version-only) when only version numbers changed since the last release, waits while Speakeasy regenerates it with a bigger version bump, or labels it needs-human.
 inputs:
   sdk:
     description: Which config/<sdk>.json to apply.
