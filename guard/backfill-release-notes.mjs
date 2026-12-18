@@ -4,13 +4,16 @@
 //
 //   GH_TOKEN=$(gh auth token) node guard/backfill-release-notes.mjs gr4vy/gr4vy-go out/ [--apply]
 //   GH_TOKEN=$(gh auth token) node guard/backfill-release-notes.mjs gr4vy/gr4vy-go out/ --restore
+//   GH_TOKEN=$(gh auth token) node guard/backfill-release-notes.mjs gr4vy/gr4vy-go out/ --redo
+// --redo rewrites the saved originals again, after a change to the summary
+// rules, and updates only the releases whose summary changes.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { client } from './github.mjs';
 import { rewrite } from './release-notes.mjs';
 
 const [repo, dir, mode] = process.argv.slice(2);
 if (!/^gr4vy\/gr4vy-[a-z]+(-[a-z]+)*$/.test(repo ?? '') || !dir) {
-  console.error('usage: backfill-release-notes.mjs gr4vy/gr4vy-<sdk> <dir> [--apply|--restore]');
+  console.error('usage: backfill-release-notes.mjs gr4vy/gr4vy-<sdk> <dir> [--apply|--restore|--redo]');
   process.exit(2);
 }
 const gh = client(process.env.GH_TOKEN);
@@ -26,6 +29,22 @@ if (mode === '--restore') {
     console.log(`restored ${tag}`);
     await pause();
   }
+  process.exit(0);
+}
+
+if (mode === '--redo') {
+  const originals = JSON.parse(readFileSync(`${out}/originals.json`, 'utf8'));
+  const live = new Map((await gh.paginate(`/repos/${repo}/releases`)).map((r) => [r.id, r.body]));
+  let n = 0;
+  for (const { id, tag, body } of originals) {
+    const next = rewrite(body);
+    if (!next || !live.has(id) || live.get(id).replace(/\r\n/g, '\n').trim() === next.trim()) continue;
+    await gh.patch(`/repos/${repo}/releases/${id}`, { body: next });
+    console.log(`redone ${tag}`);
+    n++;
+    await pause();
+  }
+  console.log(`${repo}: ${n} releases redone`);
   process.exit(0);
 }
 

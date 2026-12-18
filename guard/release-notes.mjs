@@ -40,14 +40,14 @@ export function place(method) {
 export function field(path) {
   const parts = segments(path);
   let side = ['request', 'requestBody', 'response', 'error'].includes(parts[0]) ? parts.shift() : 'response';
-  if (side === 'request' && parts.length > 1) parts.shift();
+  // Speakeasy names the request object (transactionCreate, RequestBody); drop it.
+  if (side === 'request' && parts.length > 1 && /(Create|Update|Complete|Request|Body)$/i.test(parts[0])) parts.shift();
   if (side === 'requestBody') side = 'request';
-  const kept = parts
-    .map((p) => p.replace(/\[\]$/, ''))
-    .filter((p) => p && !/^items$/i.test(p) && !/^union\(/i.test(p) && !/^\[.*\]$/.test(p));
-  const last = kept.at(-1)?.match(/^enum\((.*)\)$/i);
-  if (last) kept.pop();
-  return { side, name: kept.join('.') || null, value: last ? last[1] : null };
+  const trimmed = parts.map((p) => p.replace(/\[\]$/, ''));
+  const last = trimmed.at(-1)?.match(/^(enum|union)\((.*)\)$/i);
+  if (last) trimmed.pop();
+  const kept = trimmed.filter((p) => p && !/^items$/i.test(p) && !/^union\(/i.test(p) && !/^\[.*\]$/.test(p));
+  return { side, name: kept.join('.') || null, value: last ? last[2] : null, kind: last?.[1].toLowerCase() };
 }
 
 function describe(c) {
@@ -60,17 +60,22 @@ function describe(c) {
   const f = field(c.path);
   if (f.value !== null) {
     const leaf = f.name ? `\`${f.name.split('.').at(-1)}\`` : `the ${f.side}`;
-    if (c.kind === 'Added') return { group: 4, key: `value ${leaf} ${f.value}`, text: `New value \`${f.value}\` for ${leaf}` };
-    if (c.kind === 'Removed') return { group: 0, key: `-value ${leaf} ${f.value}`, text: `Removed value \`${f.value}\` from ${leaf}` };
+    const noun = f.kind === 'union' ? 'option' : 'value';
+    if (c.kind === 'Added') return { group: 4, key: `value ${leaf} ${f.value}`, text: `New ${noun} \`${f.value}\` for ${leaf}` };
+    if (c.kind === 'Removed') return { group: 0, key: `-value ${leaf} ${f.value}`, text: `Removed ${noun} \`${f.value}\` from ${leaf}` };
   }
   const leaf = f.name?.split('.').at(-1).toLowerCase().replaceAll('_', '');
   const what = f.name ? '{name}' : `the ${f.side}`;
   const base = { name: f.name, side: f.side };
-  if (c.kind === 'Added' && !c.breaking && f.name) return { ...base, group: 2, key: `field ${leaf}`, text: `New field ${what}` };
+  if (!f.name) {
+    if (c.breaking) return { ...base, group: 0, key: `!${f.side}`, text: `Breaking change to ${what}` };
+    return { ...base, group: 5, key: `~${f.side}`, text: `Updated ${what}` };
+  }
+  if (c.kind === 'Added' && !c.breaking) return { ...base, group: 2, key: `field ${leaf}`, text: `New field ${what}` };
   if (c.kind === 'Added') return { ...base, group: 0, key: `!field ${leaf}`, text: `New required field ${what}` };
   if (c.kind === 'Removed') return { ...base, group: 0, key: `-field ${leaf}`, text: `Removed field ${what}` };
-  if (c.breaking) return { ...base, group: 0, key: `!${f.name ? leaf : f.side}`, text: `Breaking change to ${what}` };
-  return { ...base, group: 5, key: `~${f.name ? leaf : f.side}`, text: `Updated ${what}` };
+  if (c.breaking) return { ...base, group: 0, key: `!${leaf}`, text: `Breaking change to ${what}` };
+  return { ...base, group: 5, key: `~${leaf}`, text: `Updated ${what}` };
 }
 
 export function summarise(changes) {

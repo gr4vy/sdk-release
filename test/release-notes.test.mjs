@@ -57,3 +57,12 @@ test('a body that already has a summary is left alone', () => {
   assert.ok(once);
   assert.equal(rewrite(once), null);
 });
+
+test('a new union option is named, and request fields keep their first segment', () => {
+  assert.deepEqual(summary(fixture('python-v2.2.1')), [
+    '- New value `ai_insights` for `model` in `reports`',
+    '- New option `ai_insights` for `spec` in `reports`',
+  ]);
+  const body = '## Typescript SDK Changes:\n* `gr4vy.merchantAccounts.create()`:  `request.loonAcceptedSchemes[].enum(dinacard)` **Added**\n';
+  assert.deepEqual(summary(body), ['- New value `dinacard` for `loonAcceptedSchemes` in `merchantAccounts`']);
+});
