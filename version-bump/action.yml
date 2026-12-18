@@ -1,0 +1,26 @@
+name: SDK version bump
+description: Labels the open Speakeasy PR minor when its changes add, remove or break something, so Speakeasy's next run uses that bump. Run the generation action again when it says regenerate.
+inputs:
+  sdk:
+    description: Which config/<sdk>.json to apply.
+    required: true
+  token:
+    description: A token that can read pull requests and label issues in this repo.
+    required: true
+outputs:
+  regenerate:
+    description: true when the label changed and the SDK needs generating again to take the new version.
+    value: ${{ steps.bump.outputs.regenerate }}
+  bump:
+    description: The bump the label now asks for, when regenerate is true.
+    value: ${{ steps.bump.outputs.bump }}
+runs:
+  using: composite
+  steps:
+    - id: bump
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        SDK_CONFIG: ${{ github.action_path }}/../config/${{ inputs.sdk }}.json
+        SCRIPT: ${{ github.action_path }}/../guard/version-bump.mjs
+      run: node "$SCRIPT"
