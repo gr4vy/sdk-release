@@ -87,3 +87,8 @@ test('Python request_body is the request', () => {
     '- Updated the request in `merchant_accounts.network_token_enrollments`',
   ]);
 });
+
+test('Go request wrappers are all dropped', () => {
+  const body = '## Go SDK Changes:\n* `Gr4vy.Transactions.Capture()`: \n  *  `request.Request.TransactionCaptureCreate.Tracking` **Added**\n';
+  assert.deepEqual(summary(body), ['- New parameter `Tracking` in `Transactions`']);
+});
