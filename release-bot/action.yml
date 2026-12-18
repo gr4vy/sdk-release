@@ -15,7 +15,7 @@ inputs:
     required: true
 outputs:
   verdict:
-    description: merged, held (only version numbers changed since the last release) or human (empty when the PR was not a Speakeasy PR).
+    description: merged, held (only version numbers changed since the last release), waiting (Speakeasy is regenerating it with a bigger bump) or human (empty when the PR was not a Speakeasy PR).
     value: ${{ steps.bot.outputs.verdict }}
   pr:
     value: ${{ steps.bot.outputs.pr }}
