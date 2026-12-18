@@ -14,6 +14,8 @@ if (!/^gr4vy\/gr4vy-[a-z]+(-[a-z]+)*$/.test(repo ?? '') || !dir) {
   process.exit(2);
 }
 const gh = client(process.env.GH_TOKEN);
+// GitHub limits how fast one token can edit content.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 1000));
 const out = `${dir}/${repo.split('/')[1]}`;
 mkdirSync(out, { recursive: true });
 
@@ -22,6 +24,7 @@ if (mode === '--restore') {
   for (const { id, tag, body } of originals) {
     await gh.patch(`/repos/${repo}/releases/${id}`, { body });
     console.log(`restored ${tag}`);
+    await pause();
   }
   process.exit(0);
 }
@@ -45,5 +48,6 @@ if (mode === '--apply') {
   for (const c of changes) {
     await gh.patch(`/repos/${repo}/releases/${c.id}`, { body: c.next });
     console.log(`updated ${c.tag}`);
+    await pause();
   }
 }
