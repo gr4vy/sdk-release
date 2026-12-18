@@ -74,3 +74,8 @@ test('a value added as a breaking change is flagged and sorted first', () => {
     '- New value `queued` for `status` in `payouts`',
   ]);
 });
+
+test('a change to the whole request body names the request, not the body object', () => {
+  const body = '## Go SDK Changes:\n* `Gr4vy.MerchantAccounts.NetworkTokenEnrollments.Create()`:  `request.RequestBody` **Changed**\n* `Gr4vy.Transactions.Capture()`:  `request.TransactionCaptureCreate` **Changed**\n';
+  assert.deepEqual(summary(body), ['- Updated the request in `MerchantAccounts.NetworkTokenEnrollments`, `Transactions`']);
+});
