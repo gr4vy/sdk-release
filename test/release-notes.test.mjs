@@ -79,3 +79,11 @@ test('a change to the whole request body names the request, not the body object'
   const body = '## Go SDK Changes:\n* `Gr4vy.MerchantAccounts.NetworkTokenEnrollments.Create()`:  `request.RequestBody` **Changed**\n* `Gr4vy.Transactions.Capture()`:  `request.TransactionCaptureCreate` **Changed**\n';
   assert.deepEqual(summary(body), ['- Updated the request in `MerchantAccounts.NetworkTokenEnrollments`, `Transactions`']);
 });
+
+test('Python request_body is the request', () => {
+  const body = '## Python SDK Changes:\n* `gr4vy.merchant_accounts.network_token_enrollments.create()`:  `request_body` **Changed**\n* `gr4vy.transactions.create()`:  `request_body.connection_options.x` **Added**\n';
+  assert.deepEqual(summary(body), [
+    '- New parameter `connection_options.x` in `transactions`',
+    '- Updated the request in `merchant_accounts.network_token_enrollments`',
+  ]);
+});

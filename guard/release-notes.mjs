@@ -39,6 +39,7 @@ export function place(method) {
 
 export function field(path) {
   const parts = segments(path);
+  if (/^request_body$/i.test(parts[0] ?? '')) parts[0] = 'requestBody';
   let side = ['request', 'requestBody', 'response', 'error'].includes(parts[0]) ? parts.shift() : 'response';
   // Speakeasy names the request object (transactionCreate, RequestBody); drop it.
   if (side === 'request' && /(Create|Update|Complete|Request|Body)$/i.test(parts[0] ?? '')) parts.shift();
