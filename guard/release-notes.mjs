@@ -61,6 +61,7 @@ function describe(c) {
   if (f.value !== null) {
     const leaf = f.name ? `\`${f.name.split('.').at(-1)}\`` : `the ${f.side}`;
     const noun = f.kind === 'union' ? 'option' : 'value';
+    if (c.kind === 'Added' && c.breaking) return { group: 0, key: `!value ${leaf} ${f.value}`, text: `Breaking change: new ${noun} \`${f.value}\` for ${leaf}` };
     if (c.kind === 'Added') return { group: 4, key: `value ${leaf} ${f.value}`, text: `New ${noun} \`${f.value}\` for ${leaf}` };
     if (c.kind === 'Removed') return { group: 0, key: `-value ${leaf} ${f.value}`, text: `Removed ${noun} \`${f.value}\` from ${leaf}` };
   }

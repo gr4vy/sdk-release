@@ -66,3 +66,11 @@ test('a new union option is named, and request fields keep their first segment',
   const body = '## Typescript SDK Changes:\n* `gr4vy.merchantAccounts.create()`:  `request.loonAcceptedSchemes[].enum(dinacard)` **Added**\n';
   assert.deepEqual(summary(body), ['- New value `dinacard` for `loonAcceptedSchemes` in `merchantAccounts`']);
 });
+
+test('a value added as a breaking change is flagged and sorted first', () => {
+  const body = '## Typescript SDK Changes:\n* `gr4vy.payouts.create()`:  `response.status.enum(queued)` **Added**\n* `gr4vy.transactions.get()`:  `response.status.enum(held)` **Added** (Breaking ⚠️)\n';
+  assert.deepEqual(summary(body), [
+    '- ⚠️ Breaking change: new value `held` for `status` in `transactions`',
+    '- New value `queued` for `status` in `payouts`',
+  ]);
+});
