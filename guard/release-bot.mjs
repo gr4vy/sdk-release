@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs';
 import { client } from './github.mjs';
 import { evaluate, evaluateRelease, onlyVersionChanged, releaseVersionIn } from './guard.mjs';
 import { loadConfig } from './config.mjs';
+import { decideBump } from './release-notes.mjs';
 
 const MARKER = '<!-- release-bot -->';
 const LABEL = 'needs-human';
@@ -23,6 +24,15 @@ const pr = await gh.get(`/repos/${repo}/pulls/${listed.number}`);
 const releasePr = config.releasePr && pr.head.ref.startsWith(config.releasePr.branchPrefix);
 if (!releasePr && pr.user.login !== config.prAuthor && !pr.head.ref.startsWith(config.branchPrefix)) {
   console.log(`#${pr.number} is not a generated PR; leaving it to humans.`);
+  process.exit(0);
+}
+
+// The version-bump step relabels a PR whose changes call for a bigger bump
+// than Speakeasy chose, and Speakeasy then regenerates it. Merging before
+// that lands would ship the smaller bump, so wait for the new commit's CI.
+if (!releasePr && config.versionBump && decideBump(pr.body)?.change) {
+  console.log(`#${pr.number} is waiting for Speakeasy to regenerate it with a ${decideBump(pr.body).bump} bump; not merging yet.`);
+  output({ verdict: 'waiting', pr: pr.number });
   process.exit(0);
 }
 

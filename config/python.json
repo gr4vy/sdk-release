@@ -1,4 +1,5 @@
 {
+  "versionBump": true,
   "allowed": [
     "src/gr4vy/**",
     "docs/**",
