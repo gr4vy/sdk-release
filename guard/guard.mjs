@@ -4,7 +4,7 @@ const VERSION = /\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?/g;
 const VERSION_LINE = /^\s*(?:"version"\s*:|version\s*[:=]|<Version>)/i;
 
 export function evaluate({ pr, run, commits, files, config, genignore = [], manifests = {}, releaseVersion = findReleaseVersion(files) }) {
-  const reasons = checkSource({ pr, run, commits, config, branchPrefix: config.branchPrefix });
+  const reasons = checkSource({ pr, run, commits, config, branchPrefix: config.branchPrefix, signedCommitters: config.signedCommitters ?? [] });
   const fail = (msg) => reasons.push(msg);
 
   if (files.length !== pr.changed_files) fail(`could only read ${files.length} of ${pr.changed_files} changed files`);
