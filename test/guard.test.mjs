@@ -39,10 +39,14 @@ test('csharp: the tri-state patch merges when the generate App commits it', () =
   assert.deepEqual(evaluate({ ...input, commits }), { ok: true, reasons: [] });
 });
 
-test('only C# trusts commits from the generate App', () => {
-  for (const sdk of SDKS.filter((s) => s !== 'csharp')) {
-    assert.ok(!load(sdk).config.commitAuthors.includes('gr4vy-sdk-generate[bot]'), sdk);
-  }
+for (const sdk of SDKS) test(`${sdk}: a regen commit Speakeasy makes through the API (signed_commits) merges only when GitHub verified it`, () => {
+  const input = load(sdk);
+  const viaApi = (verified, author = 'gr4vy-sdk-generate[bot]') => input.commits.map((c) => ({
+    ...c, author: { login: author }, committer: { login: 'web-flow' }, commit: { verification: { verified } },
+  }));
+  assert.deepEqual(evaluate({ ...input, commits: viaApi(true) }), { ok: true, reasons: [] });
+  assert.match(evaluate({ ...input, commits: viaApi(false) }).reasons[0], /^commit \w+ by web-flow$/);
+  assert.match(evaluate({ ...input, commits: viaApi(true, 'mallory') }).reasons[0], /^commit \w+ by mallory$/);
 });
 
 test('a push by anyone but Speakeasy goes to a human', () => {
@@ -332,12 +336,6 @@ test('cli: a release PR commit made through the API (committer web-flow, signed 
   assert.deepEqual(evaluateRelease({ ...input, commits: viaApi(true) }), { ok: true, reasons: [] });
   assert.match(evaluateRelease({ ...input, commits: viaApi(false) }).reasons[0], /^commit \w+ by web-flow$/);
   assert.match(evaluateRelease({ ...input, commits: viaApi(true, 'mallory') }).reasons[0], /^commit \w+ by mallory$/);
-});
-
-test('web-flow commits never pass a regen PR', () => {
-  const input = load('cli');
-  const commits = input.commits.map((c) => ({ ...c, committer: { login: 'web-flow' }, commit: { verification: { verified: true } } }));
-  assert.match(evaluate({ ...input, commits }).reasons[0], /^commit \w+ by web-flow$/);
 });
 
 test('a dependency downgrade in a pinned dependency file goes to a human', () => {

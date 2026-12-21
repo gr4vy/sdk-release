@@ -6,6 +6,10 @@
     "gr4vy-sdk-generate[bot]"
   ],
   "commitAuthors": [
-    "speakeasybot"
+    "speakeasybot",
+    "gr4vy-sdk-generate[bot]"
+  ],
+  "signedCommitters": [
+    "web-flow"
   ]
 }
